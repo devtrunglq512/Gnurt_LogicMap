@@ -13,7 +13,7 @@
 /* ---------- Sidebar: cuộn được khi game có nhiều map ---------- */
 
 .lm-sidebar-scroll {
-    width: 200px;
+    width: 230px; /* rộng hơn sidebar gốc (200) vì cây có mũi tên, icon và thụt lề */
     flex-shrink: 0;
     background-color: var(--gn-surface);
     border-right-width: 1px;
@@ -25,7 +25,23 @@
 /* Cây thư mục trên sidebar: dòng thấp hơn mục thường để chứa được nhiều. */
 .lm-tree-row { height: 26px; padding-right: 6px; border-left-width: 2px; }
 .lm-tree-row .gnurt-nav-item__label { font-size: 13px; }
-.lm-tree-row .gnurt-icon { margin-right: 8px; }
+.lm-tree-row .gnurt-icon { width: 16px; height: 16px; margin-right: 7px; }
+
+/* Màu icon theo loại, giống vạch màu trên thẻ: scene tím, prefab và map/minigame vàng. Giữ màu cả khi rê chuột, khi chọn. */
+.gnurt-nav-item .lm-icon--scene,
+.gnurt-nav-item:hover .lm-icon--scene,
+.gnurt-nav-item--selected .lm-icon--scene,
+.lm-asset-tile .lm-icon--scene { color: var(--gn-accent-text); }
+.gnurt-nav-item .lm-icon--prefab,
+.gnurt-nav-item:hover .lm-icon--prefab,
+.gnurt-nav-item--selected .lm-icon--prefab,
+.gnurt-nav-item .lm-icon--section,
+.gnurt-nav-item:hover .lm-icon--section,
+.gnurt-nav-item--selected .lm-icon--section,
+.lm-asset-tile .lm-icon--prefab,
+.lm-asset-tile .lm-icon--section { color: var(--gn-gold); }
+.lm-nav-item--off .lm-icon--scene,
+.lm-asset-tile--off .lm-icon--scene { color: var(--gn-text-muted); }
 .lm-tree-row--leaf .gnurt-nav-item__label { color: var(--gn-text-muted); }
 .lm-tree-row--leaf.gnurt-nav-item--selected .gnurt-nav-item__label { color: var(--gn-text); }
 .lm-tree-chevron { width: 14px; flex-shrink: 0; font-size: 10px; padding: 0; margin: 0; color: var(--gn-text-muted); -unity-text-align: middle-center; }
@@ -78,6 +94,9 @@
 }
 
 .lm-chip:hover { border-color: var(--gn-accent); }
+.lm-chip .gnurt-icon { width: 14px; height: 14px; margin-right: 6px; color: var(--gn-text-muted); }
+.lm-asset-tile__head { flex-direction: row; align-items: center; }
+.lm-asset-tile__head .gnurt-icon { width: 14px; height: 14px; margin-right: 5px; }
 .lm-chip__label { padding: 0; font-size: 12px; color: var(--gn-text); }
 .lm-chip__count { padding: 0 0 0 6px; font-size: 11px; color: var(--gn-text-muted); }
 

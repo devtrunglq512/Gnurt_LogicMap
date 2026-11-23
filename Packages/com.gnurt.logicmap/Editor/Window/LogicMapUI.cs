@@ -111,7 +111,8 @@ namespace Gnurt.LogicMap
         /// <summary>Ô thư mục: tên và số file. Bấm để mở trang thư mục.</summary>
         public static VisualElement FolderChip(FolderNode node, SectionKind kind, GnurtWindow window)
         {
-            var chip = GnurtUI.Element("lm-chip", GnurtUI.Text(node.Label, "lm-chip__label"), GnurtUI.Text(node.Total.ToString(), "lm-chip__count"));
+            var chip = GnurtUI.Element("lm-chip", new LogicMapIcon(LogicMapIconKind.Folder),
+                GnurtUI.Text(node.Label, "lm-chip__label"), GnurtUI.Text(node.Total.ToString(), "lm-chip__count"));
             chip.tooltip = node.Path;
             string pageId = FolderPage.IdFor(kind, node.Path);
             chip.RegisterCallback<ClickEvent>(_ => window.SelectPage(pageId));
@@ -127,7 +128,8 @@ namespace Gnurt.LogicMap
             tile.AddToClassList(isScene ? "lm-asset-tile--scene" : section != null ? "lm-asset-tile--section" : "lm-asset-tile--prefab");
             tile.EnableInClassList("lm-asset-tile--off", isScene && section != null && !section.inBuild);
             tile.tooltip = path;
-            tile.Add(GnurtUI.Text(FolderTree.FileName(path), "lm-asset-tile__name"));
+            var icon = new LogicMapIcon(isScene ? LogicMapIconKind.Scene : section != null ? LogicMapIconKind.Section : LogicMapIconKind.Prefab);
+            tile.Add(GnurtUI.Element("lm-asset-tile__head", icon, GnurtUI.Text(FolderTree.FileName(path), "lm-asset-tile__name")));
 
             string meta;
             if (isScene)

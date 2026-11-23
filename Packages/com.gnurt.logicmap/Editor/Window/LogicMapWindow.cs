@@ -42,12 +42,12 @@ namespace Gnurt.LogicMap
 
             var overview = Header(Loc.T("Overview", "Tổng quan"));
             AddPage(new OverviewPage(), overview, GnurtIconKind.Home);
-            AddPage(new GameFlowPage(), overview, GnurtIconKind.Tag);
+            AddPage(new GameFlowPage(), overview, LogicMapIconKind.Flow);
 
             var analysis = ProjectScanner.Analysis;
             if (analysis != null)
             {
-                AddPage(new SharedScriptsPage(), overview, GnurtIconKind.Log);
+                AddPage(new SharedScriptsPage(), overview, LogicMapIconKind.Code);
 
                 var scenes = analysis.Scan.sections.Where(s => s.kind == SectionKind.Scene).Select(s => s.path).ToList();
                 var sceneHeader = Header("Scene", scenes.Count.ToString());
@@ -76,6 +76,12 @@ namespace Gnurt.LogicMap
             parent.Add(new SidebarEntry { PageId = page.Id, Label = page.Title, Icon = icon });
         }
 
+        void AddPage(GnurtPage page, SidebarEntry parent, LogicMapIconKind icon)
+        {
+            _pages.Add(page);
+            parent.Add(new SidebarEntry { PageId = page.Id, Label = page.Title, LmIcon = icon });
+        }
+
         // Mỗi thư mục là một trang. Bên dưới là thư mục con, rồi tới scene (nếu thư mục không quá đông)
         // và prefab là map/minigame. Prefab thường không hiện từng cái mà xem trong trang thư mục.
         void AddFolder(FolderNode node, SectionKind kind, SidebarEntry parent, ProjectAnalysis analysis)
@@ -88,6 +94,7 @@ namespace Gnurt.LogicMap
                 PageId = page.Id,
                 Label = node.Label,
                 Meta = node.Total.ToString(),
+                LmIcon = LogicMapIconKind.Folder,
                 // Mặc định mở thư mục có scene trong build hoặc có map/minigame; thư mục khác (plugin...) gập lại.
                 Expanded = sections.Any(s => s.inBuild || s.kind == SectionKind.Prefab),
             });
@@ -105,6 +112,7 @@ namespace Gnurt.LogicMap
                 {
                     PageId = sectionPage.Id,
                     Label = section.name,
+                    LmIcon = section.kind == SectionKind.Scene ? LogicMapIconKind.Scene : LogicMapIconKind.Section,
                     Meta = section.kind == SectionKind.Scene && section.inBuild ? "#" + section.buildIndex : null,
                     Muted = section.kind == SectionKind.Scene && !section.inBuild,
                 });

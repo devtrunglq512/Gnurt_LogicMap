@@ -13,7 +13,8 @@ namespace Gnurt.LogicMap
         public string PageId;     // null = không mở trang nào
         public string Label;
         public string Meta;       // chữ nhỏ bên phải: số file, số thứ tự build...
-        public GnurtIconKind? Icon;
+        public GnurtIconKind? Icon;        // icon của core (Home, Settings...)
+        public LogicMapIconKind? LmIcon;   // icon riêng của LogicMap (thư mục, scene, prefab...)
         public bool Header;       // tiêu đề nhóm (TỔNG QUAN, SCENE, PREFAB...)
         public bool Muted;        // scene ngoài build
         public bool Expanded;     // trạng thái mặc định khi người dùng chưa mở/đóng lần nào
@@ -137,6 +138,12 @@ namespace Gnurt.LogicMap
             }
             row.Add(chevron);
             if (entry.Icon.HasValue) row.Add(new GnurtIcon(entry.Icon.Value));
+            else if (entry.LmIcon.HasValue)
+            {
+                var kind = entry.LmIcon.Value;
+                if (kind == LogicMapIconKind.Folder && open) kind = LogicMapIconKind.FolderOpen;
+                row.Add(new LogicMapIcon(kind));
+            }
             row.Add(GnurtUI.Text(entry.Label, "gnurt-nav-item__label"));
             if (entry.Meta != null) row.Add(GnurtUI.Text(entry.Meta, "lm-tree-meta"));
 
