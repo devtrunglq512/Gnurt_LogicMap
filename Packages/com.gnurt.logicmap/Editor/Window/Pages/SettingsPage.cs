@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace Gnurt.LogicMap
 {
-    /// <summary>Cài đặt cách quét: thư mục prefab-mục, thư mục bỏ qua, hàm chuyển scene tự viết, Claude Code CLI.</summary>
+    /// <summary>Cài đặt cách quét: thư mục prefab-mục, thư mục bỏ qua, hàm chuyển scene tự viết, các công cụ AI.</summary>
     internal sealed class SettingsPage : LogicMapPage
     {
         public const string PageId = "settings";
@@ -26,7 +26,8 @@ namespace Gnurt.LogicMap
         public override void Build(VisualElement root)
         {
             root.Add(GnurtUI.Columns(PrefabFoldersCard(), OtherCard()));
-            root.Add(GnurtUI.Columns(ClaudeCard(), DataCard()));
+            root.Add(AiCard());
+            root.Add(DataCard());
         }
 
         VisualElement PrefabFoldersCard()
@@ -79,31 +80,12 @@ namespace Gnurt.LogicMap
             return card;
         }
 
-        VisualElement ClaudeCard()
+        static VisualElement AiCard()
         {
-            var card = GnurtUI.Card("Claude Code CLI", Loc.T(
-                "LogicMap looks for the claude command to turn on the chat area. Saved per user, not committed.",
-                "LogicMap tìm lệnh claude để bật vùng chat. Lưu riêng cho từng người, không commit."));
-            card.Add(GnurtUI.Inline(new ClaudeBadge()));
-            if (ClaudeCli.ExecutablePath != null) card.Add(GnurtUI.KeyValue(Loc.T("Found at", "Tìm thấy ở"), ClaudeCli.ExecutablePath));
-
-            var path = new TextField(Loc.T("Custom path", "Đường dẫn tự chọn")) { value = ClaudeCli.CustomPath ?? "" };
-            path.AddToClassList("gnurt-field");
-            card.Add(path);
-            card.Add(GnurtUI.Row(
-                GnurtUI.Button(Loc.T("Browse…", "Chọn file…"), () =>
-                {
-                    string file = EditorUtility.OpenFilePanel(Loc.T("Find claude", "Tìm lệnh claude"), "", "");
-                    if (string.IsNullOrEmpty(file)) return;
-                    path.value = file;
-                }),
-                GnurtUI.Button(Loc.T("Save and check", "Lưu và kiểm tra"), () =>
-                {
-                    ClaudeCli.CustomPath = path.value;
-                    ClaudeCli.Check();
-                    Window.RefreshPage();
-                }, primary: true)));
-            card.Add(new ClaudeInstallControls());
+            var card = GnurtUI.Card(Loc.T("AI assistant", "Trợ lý AI"), Loc.T(
+                "Several AI command-line tools can be used, with automatic fallback.",
+                "Dùng được nhiều công cụ AI dòng lệnh, tự chuyển công cụ dự phòng khi một công cụ lỗi."));
+            card.Add(new AiSettingsView());
             return card;
         }
 

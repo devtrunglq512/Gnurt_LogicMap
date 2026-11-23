@@ -8,10 +8,10 @@ using UnityEngine;
 namespace Gnurt.LogicMap
 {
     /// <summary>
-    /// Cài Claude Code CLI bằng trình cài chính thức của Anthropic, chạy ẩn ở nền và giữ lại output để hiện lên panel.
-    /// Luôn hỏi người dùng trước khi chạy vì lệnh tải và chạy script từ claude.ai.
+    /// Cài một công cụ AI bằng lệnh cài chính thức của nhà cung cấp, chạy ẩn ở nền và giữ lại output để hiện lên.
+    /// Luôn hỏi người dùng trước khi chạy vì lệnh tải và chạy script từ Internet. Mỗi lúc chỉ cài một công cụ.
     /// </summary>
-    internal static class ClaudeInstaller
+    internal static class AiInstaller
     {
         public enum Status
         {
@@ -29,12 +29,21 @@ namespace Gnurt.LogicMap
         static bool _notifyQueued;
 
         public static Status State { get; private set; }
+        public static string ProviderId { get; private set; } // công cụ đang (hoặc vừa) cài
         public static string Error { get; private set; }
 
         /// <summary>Bắn trên main thread khi trạng thái đổi hoặc có dòng output mới.</summary>
         public static event Action Changed;
 
-        public static ClaudeInstallCommand Command => ClaudeInstallCommand.For(Application.platform == RuntimePlatform.WindowsEditor);
+        public static bool IsRunning => State == Status.Running;
+
+        static bool Windows => Application.platform == RuntimePlatform.WindowsEditor;
+
+        public static ShellCommand CommandFor(AiProvider provider)
+        {
+            string command = provider?.InstallCommand(Windows);
+            return command == null ? null : ShellCommand.For(command, Windows);
+        }
 
         /// <summary>Mấy dòng output cuối của trình cài.</summary>
         public static List<string> Tail(int count)
@@ -42,31 +51,31 @@ namespace Gnurt.LogicMap
             lock (Lock) return Lines.Skip(Math.Max(0, Lines.Count - count)).ToList();
         }
 
-        public static void Install()
+        public static void Install(string id)
         {
-            if (State == Status.Running) return;
-            var command = Command;
+            if (IsRunning) return;
+            var provider = AiTools.Provider(id);
+            var command = CommandFor(provider);
+            if (command == null) return;
+
+            string signIn = Loc.T(provider.SignInEn, provider.SignInVi);
             bool confirmed = EditorUtility.DisplayDialog(
-                Loc.T("Install Claude Code", "Cài Claude Code"),
-                Loc.T(
-                    $"LogicMap will run Anthropic's official installer (downloaded from claude.ai):\n\n{command.Display}\n\n" +
-                    "Claude Code needs a paid Claude plan (Pro, Max, Team, Enterprise) or a Console account. " +
-                    "After installing, run claude once in a terminal to sign in.",
-                    $"LogicMap sẽ chạy trình cài chính thức của Anthropic (tải từ claude.ai):\n\n{command.Display}\n\n" +
-                    "Claude Code cần tài khoản Claude trả phí (Pro, Max, Team, Enterprise) hoặc tài khoản Console. " +
-                    "Cài xong, chạy lệnh claude một lần trong terminal để đăng nhập."),
+                Loc.T($"Install {provider.Name}", $"Cài {provider.Name}"),
+                Loc.T($"LogicMap will run the official installer from {provider.Vendor}:\n\n{command.Display}\n\n{signIn}",
+                    $"LogicMap sẽ chạy lệnh cài chính thức của {provider.Vendor}:\n\n{command.Display}\n\n{signIn}"),
                 Loc.T("Install", "Cài"),
                 Loc.T("Cancel", "Huỷ"));
             if (!confirmed) return;
 
             lock (Lock) Lines.Clear();
             State = Status.Running;
+            ProviderId = id;
             Error = null;
             Changed?.Invoke();
-            Log.Info("Đang cài Claude Code: " + command.Display);
+            Log.Info($"Đang cài {provider.Name}: {command.Display}");
 
             ProcessRunner.RunAsync(command.FileName, command.Arguments, AddLine, TimeoutMs)
-                .ContinueWith(task => MainThread.Run(() => Finish(task.Result)));
+                .ContinueWith(task => MainThread.Run(() => Finish(provider, task.Result)));
         }
 
         // Chạy ở thread nền: chỉ ghi lại dòng, gom lại rồi báo giao diện ở main thread.
@@ -88,7 +97,7 @@ namespace Gnurt.LogicMap
             });
         }
 
-        static void Finish(ProcessResult result)
+        static void Finish(AiProvider provider, ProcessResult result)
         {
             if (result.Error != null)
                 Error = Loc.T("Could not start the installer: ", "Không chạy được trình cài: ") + result.Error;
@@ -100,10 +109,10 @@ namespace Gnurt.LogicMap
                 Error = null;
 
             State = Error == null ? Status.Succeeded : Status.Failed;
-            if (Error == null) Log.Info("Đã cài xong Claude Code");
-            else Log.Warning(Error);
+            if (Error == null) Log.Info($"Đã cài xong {provider.Name}");
+            else Log.Warning($"{provider.Name}: {Error}");
             Changed?.Invoke();
-            ClaudeCli.Check(); // tìm lại lệnh claude vừa cài
+            AiTools.Check(provider.Id); // tìm lại lệnh vừa cài
         }
     }
 }

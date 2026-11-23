@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 
 namespace Gnurt.LogicMap
 {
-    /// <summary>Trang có flow chart ở giữa và panel chi tiết + hỏi Claude bên phải.</summary>
+    /// <summary>Trang có flow chart ở giữa và panel chi tiết + trợ lý AI bên phải.</summary>
     internal abstract class ChartPage : LogicMapPage
     {
         // Phần header, footer, tên trang và khoảng đệm chiếm chỗ; chart lấy phần chiều cao còn lại.
@@ -25,7 +25,7 @@ namespace Gnurt.LogicMap
             UpdateHeight();
 
             var main = GnurtUI.Element("lm-split__main", _chart);
-            var side = GnurtUI.Element("lm-side", details, new AskClaudePanel());
+            var side = GnurtUI.Element("lm-side", details, new AiPanel(Window));
             root.Add(GnurtUI.Element("lm-split", main, side));
         }
 

@@ -27,7 +27,12 @@ namespace Gnurt.LogicMap
     /// </summary>
     internal static class ProcessRunner
     {
-        public static Task<ProcessResult> RunAsync(string fileName, string arguments, Action<string> onLine, int timeoutMs)
+        /// <param name="onLine">Nhận từng dòng stdout (và cả stderr nếu không truyền onError).</param>
+        /// <param name="onError">Nhận riêng stderr, để tách câu trả lời khỏi log/lỗi của công cụ.</param>
+        /// <param name="stdin">Nội dung gửi vào stdin rồi đóng lại (vd câu hỏi dài cho AI); null = không gửi gì.</param>
+        /// <param name="workingDirectory">Thư mục chạy lệnh; null = thư mục hiện tại.</param>
+        public static Task<ProcessResult> RunAsync(string fileName, string arguments, Action<string> onLine, int timeoutMs,
+            Action<string> onError = null, string stdin = null, string workingDirectory = null)
         {
             return Task.Run(() =>
             {
@@ -38,17 +43,27 @@ namespace Gnurt.LogicMap
                         UseShellExecute = false,
                         RedirectStandardOutput = true,
                         RedirectStandardError = true,
+                        RedirectStandardInput = stdin != null,
                         CreateNoWindow = true,
                         StandardOutputEncoding = Encoding.UTF8,
                         StandardErrorEncoding = Encoding.UTF8,
                     };
+                    if (!string.IsNullOrEmpty(workingDirectory)) info.WorkingDirectory = workingDirectory;
+                    var errorSink = onError ?? onLine;
                     using (var process = new Process { StartInfo = info })
                     {
                         process.OutputDataReceived += (_, e) => { if (e.Data != null) onLine?.Invoke(e.Data); };
-                        process.ErrorDataReceived += (_, e) => { if (e.Data != null) onLine?.Invoke(e.Data); };
+                        process.ErrorDataReceived += (_, e) => { if (e.Data != null) errorSink?.Invoke(e.Data); };
                         process.Start();
                         process.BeginOutputReadLine();
                         process.BeginErrorReadLine();
+                        if (stdin != null)
+                        {
+                            // Ghi UTF-8 không BOM: một số CLI đọc nhầm BOM thành ký tự đầu câu hỏi.
+                            var bytes = new UTF8Encoding(false).GetBytes(stdin);
+                            process.StandardInput.BaseStream.Write(bytes, 0, bytes.Length);
+                            process.StandardInput.Close();
+                        }
 
                         if (!process.WaitForExit(timeoutMs))
                         {

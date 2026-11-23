@@ -113,7 +113,7 @@ namespace Gnurt.LogicMap
 
         protected override void AddHeaderControls(VisualElement controls)
         {
-            controls.Add(new ClaudeBadge());
+            controls.Add(new AiBadge());
             controls.Add(GnurtUI.Button(Loc.T("Rescan", "Quét lại"), ProjectScanner.Rescan));
         }
 

@@ -248,7 +248,21 @@
 .lm-chat__input > .unity-text-field__input { white-space: normal; }
 .lm-clickable:hover { background-color: var(--gn-hover); }
 
-/* Output của trình cài Claude: vài dòng cuối, chữ nhỏ, cắt bớt dòng dài. */
+/* Danh sách công cụ AI ở trang Cài đặt. */
+.lm-ai-row { padding: 8px 0 6px 0; border-bottom-width: 1px; border-bottom-color: var(--gn-border); }
+.lm-ai-row--off .lm-ai-row__name { color: var(--gn-text-muted); }
+.lm-ai-row__head { flex-direction: row; align-items: center; }
+.lm-ai-row__arrow { width: 18px; height: 20px; padding: 0; margin: 0; font-size: 10px; -unity-text-align: middle-center; color: var(--gn-text-muted); border-radius: 3px; }
+.lm-ai-row__arrow:hover { color: var(--gn-text); background-color: var(--gn-hover); }
+.lm-ai-row__arrow:disabled { opacity: 0.25; }
+.lm-ai-row__toggle { margin: 0 6px 0 4px; }
+.lm-ai-row__name { padding: 0; font-size: 13px; -unity-font-style: bold; color: var(--gn-text); }
+.lm-ai-row__vendor { padding: 0 0 0 6px; font-size: 11px; color: var(--gn-text-muted); }
+.lm-ai-row__ok { padding: 0; margin-top: 2px; font-size: 12px; color: var(--gn-success); white-space: normal; }
+.lm-ai-row .gnurt-row { margin-top: 4px; }
+.lm-ai-row .gnurt-note { margin: 4px 0 2px 0; }
+
+/* Output của trình cài: vài dòng cuối, chữ nhỏ, cắt bớt dòng dài. */
 .lm-log {
     font-size: 10px;
     margin: 8px 0 0 0;

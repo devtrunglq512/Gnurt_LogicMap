@@ -39,14 +39,18 @@ namespace Gnurt.LogicMap.Tests
         }
     }
 
-    public class ClaudeCliLocatorTests
+    public class CliLocatorTests
     {
+        static readonly string[] Claude = { "claude" };
+
         [Test]
-        public void Windows_UsesPathThenKnownFolders()
+        public void Windows_UsesToolFoldersThenPathThenKnownFolders()
         {
-            var list = ClaudeCliLocator.Candidates(@"C:\Tools;""C:\Quoted Dir"";", @"C:\Users\me", @"C:\Users\me\AppData\Roaming", windows: true);
-            Assert.AreEqual(@"C:\Tools\claude.exe", list[0]);
-            Assert.AreEqual(@"C:\Tools\claude.cmd", list[1]);
+            var list = CliLocator.Candidates(Claude, @"C:\Tools;""C:\Quoted Dir"";", @"C:\Users\me", @"C:\Users\me\AppData\Roaming",
+                @"C:\Users\me\AppData\Local", windows: true, extraDirs: new[] { "%LOCALAPPDATA%/agy/bin" });
+            Assert.AreEqual(System.IO.Path.Combine(@"C:\Users\me\AppData\Local/agy/bin", "claude.exe"), list[0], "thư mục riêng của công cụ xem trước");
+            CollectionAssert.Contains(list, @"C:\Tools\claude.exe");
+            CollectionAssert.Contains(list, @"C:\Tools\claude.cmd");
             CollectionAssert.Contains(list, @"C:\Quoted Dir\claude.exe");
             CollectionAssert.Contains(list, System.IO.Path.Combine(@"C:\Users\me", ".local", "bin", "claude.exe"));
             CollectionAssert.Contains(list, System.IO.Path.Combine(@"C:\Users\me\AppData\Roaming", "npm", "claude.cmd"));
@@ -54,19 +58,29 @@ namespace Gnurt.LogicMap.Tests
         }
 
         [Test]
-        public void Unix_AddsHomebrewAndLocalBin()
+        public void Unix_AddsHomebrewAndLocalBinAndExpandsHome()
         {
-            var list = ClaudeCliLocator.Candidates("/usr/bin:/usr/local/bin", "/Users/me", null, windows: false);
-            Assert.AreEqual("/usr/bin/claude", list[0].Replace('\\', '/'));
-            Assert.IsTrue(list.Any(p => p.Replace('\\', '/') == "/opt/homebrew/bin/claude"));
-            Assert.IsTrue(list.Any(p => p.Replace('\\', '/') == "/Users/me/.local/bin/claude"));
-            Assert.AreEqual(1, list.Count(p => p.Replace('\\', '/') == "/usr/local/bin/claude"), "không lặp");
+            var list = CliLocator.Candidates(new[] { "cursor-agent", "agent" }, "/usr/bin:/usr/local/bin", "/Users/me", null, null,
+                windows: false, extraDirs: new[] { "~/.local/bin" });
+            var unix = list.Select(p => p.Replace(System.IO.Path.DirectorySeparatorChar, '/')).ToList();
+            Assert.AreEqual("/Users/me/.local/bin/cursor-agent", unix[0]);
+            Assert.AreEqual("/Users/me/.local/bin/agent", unix[1]);
+            CollectionAssert.Contains(unix, "/opt/homebrew/bin/agent");
+            Assert.AreEqual(1, unix.Count(p => p == "/usr/local/bin/cursor-agent"), "không lặp");
         }
 
         [TestCase("2.0.31 (Claude Code)\n", "2.0.31")]
+        [TestCase("codex-cli 0.139.0", "0.139.0")]
         [TestCase("claude 1.2.3-beta.1", "1.2.3-beta.1")]
         [TestCase("command not found", null)]
         [TestCase(null, null)]
-        public void ParseVersion(string output, string expected) => Assert.AreEqual(expected, ClaudeCliLocator.ParseVersion(output));
+        public void ParseVersion(string output, string expected) => Assert.AreEqual(expected, CliLocator.ParseVersion(output));
+
+        [TestCase("plain", "plain")]
+        [TestCase("two words", "\"two words\"")]
+        [TestCase("say \"hi\"", "\"say \\\"hi\\\"\"")]
+        [TestCase(@"C:\a b\", @"""C:\a b\\""")]
+        [TestCase("", "\"\"")]
+        public void Quote_FollowsWindowsRules(string argument, string expected) => Assert.AreEqual(expected, CliLocator.Quote(argument));
     }
 }
