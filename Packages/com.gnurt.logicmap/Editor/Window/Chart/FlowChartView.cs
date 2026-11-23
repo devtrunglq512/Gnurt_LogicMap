@@ -20,7 +20,6 @@ namespace Gnurt.LogicMap
         readonly LogicGraph _graph;
         readonly VisualElement _content; // phần được phóng to và di chuyển
         readonly EdgeLayer _edges = new EdgeLayer();
-        readonly GridLayer _grid = new GridLayer();
         int _zoomPercent = -1;
         readonly VisualElement _labels;
         readonly Dictionary<string, NodeView> _views = new Dictionary<string, NodeView>();
@@ -48,7 +47,6 @@ namespace Gnurt.LogicMap
             _graph = graph;
             AddToClassList("lm-chart");
             focusable = true;
-            Add(_grid);
 
             _content = new VisualElement { pickingMode = PickingMode.Ignore };
             _content.AddToClassList("lm-chart__content");
@@ -217,12 +215,11 @@ namespace Gnurt.LogicMap
             Apply();
         }
 
-        // Gọi mỗi lần kéo/zoom: chỉ đổi transform của khối nội dung và vẽ lại lưới nền (đều rẻ).
+        // Gọi mỗi lần kéo/zoom: chỉ đổi transform của khối nội dung, không vẽ lại gì.
         void Apply()
         {
             _content.style.translate = new Translate(_pan.x, _pan.y, 0);
             _content.style.scale = new Scale(new Vector3(_zoom, _zoom, 1));
-            _grid.Set(_pan, _zoom);
 
             int percent = Mathf.RoundToInt(_zoom * 100);
             if (_zoomText != null && percent != _zoomPercent)

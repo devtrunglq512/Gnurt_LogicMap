@@ -144,7 +144,6 @@
     border-color: var(--gn-border);
 }
 
-.lm-chart__grid { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 
 .lm-chart:focus { border-color: var(--gn-accent); }
 .lm-chart--panning { cursor: pan; }

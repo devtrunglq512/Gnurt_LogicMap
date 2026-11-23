@@ -8,7 +8,6 @@ namespace Gnurt.LogicMap
     {
         static bool Dark => EditorGUIUtility.isProSkin;
 
-        public static Color Grid => Dark ? new Color(1, 1, 1, 0.06f) : new Color(0, 0, 0, 0.08f);
         public static Color Edge => Dark ? Hex(0x7a7a7a) : Hex(0x9a9a9a);
         public static Color EdgeActive => Dark ? Hex(0xb3a9ff) : Hex(0x5b4bd6);
         public static Color NodeFill => Dark ? Hex(0x303030) : Hex(0xffffff);
