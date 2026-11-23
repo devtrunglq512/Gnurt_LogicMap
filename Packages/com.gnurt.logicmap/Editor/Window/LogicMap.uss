@@ -136,13 +136,15 @@
 
 /* ---------- Chart ---------- */
 
+/* Không bo góc: cắt nội dung theo hình chữ nhật nhẹ hơn nhiều so với cắt theo góc bo (Unity phải dùng mask). */
 .lm-chart {
     overflow: hidden;
     background-color: var(--lm-canvas);
     border-width: 1px;
     border-color: var(--gn-border);
-    border-radius: 8px;
 }
+
+.lm-chart__grid { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 
 .lm-chart:focus { border-color: var(--gn-accent); }
 .lm-chart--panning { cursor: pan; }

@@ -20,6 +20,8 @@ namespace Gnurt.LogicMap
         readonly LogicGraph _graph;
         readonly VisualElement _content; // phần được phóng to và di chuyển
         readonly EdgeLayer _edges = new EdgeLayer();
+        readonly GridLayer _grid = new GridLayer();
+        int _zoomPercent = -1;
         readonly VisualElement _labels;
         readonly Dictionary<string, NodeView> _views = new Dictionary<string, NodeView>();
         readonly List<(EdgeRoute route, Label label)> _edgeLabels = new List<(EdgeRoute, Label)>();
@@ -46,11 +48,14 @@ namespace Gnurt.LogicMap
             _graph = graph;
             AddToClassList("lm-chart");
             focusable = true;
-            generateVisualContent += DrawGrid;
+            Add(_grid);
 
             _content = new VisualElement { pickingMode = PickingMode.Ignore };
             _content.AddToClassList("lm-chart__content");
             _content.style.transformOrigin = new TransformOrigin(0, 0, 0);
+            // Kéo/zoom chỉ đổi transform của khối này: báo Unity để GPU nhân ma trận, không phải tính lại
+            // vị trí mọi đỉnh của các ô, đường nối, chữ trên CPU (cách GraphView của Unity vẫn làm).
+            _content.usageHints = UsageHints.GroupTransform;
             _content.style.visibility = Visibility.Hidden; // ẩn tới khi xếp xong để không thấy ô nhảy chỗ
             _labels = new VisualElement { pickingMode = PickingMode.Ignore };
             _labels.AddToClassList("lm-chart__layer");
@@ -212,41 +217,20 @@ namespace Gnurt.LogicMap
             Apply();
         }
 
+        // Gọi mỗi lần kéo/zoom: chỉ đổi transform của khối nội dung và vẽ lại lưới nền (đều rẻ).
         void Apply()
         {
             _content.style.translate = new Translate(_pan.x, _pan.y, 0);
             _content.style.scale = new Scale(new Vector3(_zoom, _zoom, 1));
-            if (_zoomText != null) _zoomText.text = Mathf.RoundToInt(_zoom * 100) + "%";
-            MarkDirtyRepaint(); // lưới nền đi theo
-        }
+            _grid.Set(_pan, _zoom);
 
-        // Lưới chấm trên nền, di chuyển và phóng to cùng chart cho cảm giác đang kéo một tấm giấy.
-        void DrawGrid(MeshGenerationContext context)
-        {
-            var rect = contentRect;
-            if (rect.width <= 0 || rect.height <= 0) return;
-            float spacing = 24f * _zoom;
-            while (spacing < 14f) spacing *= 2;
-            float dot = Mathf.Clamp(1.2f * _zoom, 0.6f, 1.4f);
-
-            var p = context.painter2D;
-            p.fillColor = ChartColors.Grid;
-            p.BeginPath();
-            for (float x = Mod(_pan.x, spacing); x < rect.width; x += spacing)
+            int percent = Mathf.RoundToInt(_zoom * 100);
+            if (_zoomText != null && percent != _zoomPercent)
             {
-                for (float y = Mod(_pan.y, spacing); y < rect.height; y += spacing)
-                {
-                    p.MoveTo(new Vector2(x - dot, y - dot));
-                    p.LineTo(new Vector2(x + dot, y - dot));
-                    p.LineTo(new Vector2(x + dot, y + dot));
-                    p.LineTo(new Vector2(x - dot, y + dot));
-                    p.ClosePath();
-                }
+                _zoomPercent = percent;
+                _zoomText.text = percent + "%";
             }
-            p.Fill();
         }
-
-        static float Mod(float value, float m) => ((value % m) + m) % m;
 
         public void Select(string id)
         {
