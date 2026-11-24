@@ -41,13 +41,15 @@ namespace Gnurt.LogicMap
             int loads = analysis.Scan.scripts.Sum(s => s.loads.Count);
             int unknown = analysis.Scan.scripts.SelectMany(s => s.loads).Count(c => c.targetKind == TargetKind.Unknown);
 
+            // Chữ trong ô số liệu phải ngắn: cửa sổ nhỏ (~1000px) mỗi ô chỉ rộng khoảng 150px, dài hơn sẽ bị cắt "…".
+            int offBuild = scenes.Count - buildScenes.Count;
             root.Add(GnurtUI.Stats(
-                GnurtUI.Stat(Loc.T("SPLIT", "CÁCH CHIA"), LogicMapUI.StructureName(analysis.Structure),
+                GnurtUI.Stat(Loc.T("SPLIT", "CÁCH CHIA"), LogicMapUI.StructureName(analysis.Structure, shortName: true),
                     analysis.Entry != null ? Loc.T($"starts at {analysis.Entry.name}", $"mở từ {analysis.Entry.name}") : null),
                 GnurtUI.Stat("SCENE", buildScenes.Count.ToString(),
-                    Loc.T($"in build, {scenes.Count - buildScenes.Count} more not in build", $"trong build, thêm {scenes.Count - buildScenes.Count} ngoài build")),
+                    offBuild > 0 ? Loc.T($"in build, +{offBuild} outside", $"trong build, +{offBuild} ngoài") : Loc.T("in build", "trong build")),
                 GnurtUI.Stat("PREFAB", prefabPaths.Count.ToString(),
-                    Loc.T($"{sectionPrefabs.Count} are maps / minigames", $"{sectionPrefabs.Count} là map / minigame")),
+                    Loc.T($"{sectionPrefabs.Count} maps / minigames", $"{sectionPrefabs.Count} map / minigame")),
                 GnurtUI.Stat(Loc.T("SCENE LOADS", "LỆNH CHUYỂN SCENE"), loads.ToString(),
                     unknown > 0 ? Loc.T($"{unknown} decided at runtime", $"{unknown} tính lúc chạy") : Loc.T("all targets known", "đều rõ đích"))));
 

@@ -16,13 +16,14 @@ namespace Gnurt.LogicMap
 
         public static readonly Color ScriptColor = new Color(0.25f, 0.71f, 0.66f);
 
-        public static string StructureName(ProjectStructure structure)
+        /// <summary>Cách chia project. short = bản ngắn cho ô số liệu (ô hẹp, chữ to).</summary>
+        public static string StructureName(ProjectStructure structure, bool shortName = false)
         {
             switch (structure)
             {
                 case ProjectStructure.Scenes: return Loc.T("By scene", "Theo scene");
                 case ProjectStructure.Prefabs: return Loc.T("By prefab", "Theo prefab");
-                case ProjectStructure.Mixed: return Loc.T("Scene + prefab", "Scene + prefab");
+                case ProjectStructure.Mixed: return shortName ? Loc.T("Mixed", "Kết hợp") : Loc.T("Scene + prefab", "Scene + prefab");
                 case ProjectStructure.SingleScene: return Loc.T("One scene", "Một scene");
                 default: return "—";
             }
