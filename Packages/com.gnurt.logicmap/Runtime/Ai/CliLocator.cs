@@ -70,6 +70,35 @@ namespace Gnurt.LogicMap
         }
 
         /// <summary>
+        /// Làm sạch chữ trước khi đưa qua cmd.exe (công cụ cài bằng npm là file .cmd): cmd.exe hiểu " & | &lt; &gt; ^ % !
+        /// và xuống dòng thành lệnh, nên một dòng code trong câu hỏi có thể chạy thành lệnh khác. Đổi chúng sang ký tự
+        /// trông giống để AI vẫn đọc hiểu. Công cụ đọc được stdin thì không cần, vì câu hỏi không đi qua dòng lệnh.
+        /// </summary>
+        public static string SanitizeForCmd(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return text ?? "";
+            var sb = new StringBuilder(text.Length);
+            foreach (char c in text.Replace("\r\n", "\n"))
+            {
+                switch (c)
+                {
+                    case '"': sb.Append('\''); break;
+                    case '%': sb.Append('％'); break;
+                    case '&': sb.Append('＆'); break;
+                    case '|': sb.Append('｜'); break;
+                    case '<': sb.Append('‹'); break;
+                    case '>': sb.Append('›'); break;
+                    case '^': sb.Append('ˆ'); break;
+                    case '!': sb.Append('ǃ'); break;
+                    case '\n':
+                    case '\r': sb.Append(" / "); break;
+                    default: sb.Append(c); break;
+                }
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>
         /// Đặt một tham số vào dòng lệnh Windows đúng luật tách tham số của chương trình C/C++/.NET:
         /// bọc ngoặc kép khi có khoảng trắng, thoát dấu " và dấu \ đứng trước nó.
         /// </summary>

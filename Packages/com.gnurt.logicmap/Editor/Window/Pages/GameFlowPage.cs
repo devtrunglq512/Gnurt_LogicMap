@@ -16,6 +16,12 @@ namespace Gnurt.LogicMap
         public override string Group => Loc.T("Overview", "Tổng quan");
         public override GnurtIconKind Icon => GnurtIconKind.Tag;
 
+        protected override string ChatContext(LogicNode selected)
+        {
+            var analysis = ProjectScanner.Analysis;
+            return analysis == null ? null : AiContext.ForOverview(analysis, selected);
+        }
+
         public override void Build(VisualElement root)
         {
             var analysis = ProjectScanner.Analysis;

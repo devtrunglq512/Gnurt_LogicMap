@@ -30,6 +30,13 @@ namespace Gnurt.LogicMap
         public override string Group => _role == SectionRole.Core ? "Core" : "Gameplay";
         public override GnurtIconKind Icon => GnurtIconKind.Dot;
 
+        protected override string ChatContext(LogicNode selected)
+        {
+            var analysis = ProjectScanner.Analysis;
+            var section = analysis?.Find(_path);
+            return section == null ? null : AiContext.ForSection(analysis, section, selected);
+        }
+
         public override void Build(VisualElement root)
         {
             var analysis = ProjectScanner.Analysis;

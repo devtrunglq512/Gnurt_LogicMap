@@ -7,11 +7,10 @@ namespace Gnurt.LogicMap
     /// <summary>Trang có flow chart ở giữa và panel chi tiết + trợ lý AI bên phải.</summary>
     internal abstract class ChartPage : LogicMapPage
     {
-        // Phần header, footer, tên trang và khoảng đệm chiếm chỗ; chart lấy phần chiều cao còn lại.
-        const float ReservedHeight = 230f;
-        const float MinChartHeight = 340f;
-
         FlowChartView _chart;
+
+        /// <summary>Mô tả trang và ô đang chọn, gửi kèm câu hỏi cho trợ lý AI.</summary>
+        protected abstract string ChatContext(LogicNode selected);
 
         protected void AddChart(VisualElement root, LogicGraph graph, string emptyText)
         {
@@ -25,7 +24,7 @@ namespace Gnurt.LogicMap
             UpdateHeight();
 
             var main = GnurtUI.Element("lm-split__main", _chart);
-            var side = GnurtUI.Element("lm-side", details, new AiPanel(Window));
+            var side = GnurtUI.Element("lm-side", details, new AiPanel(Window, () => ChatContext(_chart?.Selected)));
             root.Add(GnurtUI.Element("lm-split", main, side));
         }
 
@@ -47,7 +46,7 @@ namespace Gnurt.LogicMap
         void UpdateHeight()
         {
             if (_chart == null || Window == null) return;
-            _chart.style.height = Mathf.Max(MinChartHeight, Window.position.height - ReservedHeight);
+            _chart.style.height = ContentHeight(Window);
         }
     }
 }

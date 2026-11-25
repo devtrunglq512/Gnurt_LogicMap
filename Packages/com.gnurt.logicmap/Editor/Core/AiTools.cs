@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using UnityEditor;
 using UnityEngine;
@@ -35,7 +36,7 @@ namespace Gnurt.LogicMap
 
         const string Prefix = "Gnurt.LogicMap.Ai.";
         const int VersionTimeoutMs = 15000;
-        const int AskTimeoutMs = 180000;
+        const int AskTimeoutMs = 300000; // AI có thể phải đọc code trước khi trả lời
         public const string TestPrompt = "Reply with exactly one word: OK";
 
         static readonly Dictionary<string, ToolState> States = new Dictionary<string, ToolState>();
@@ -219,34 +220,40 @@ namespace Gnurt.LogicMap
         // ---------- Hỏi ----------
 
         /// <summary>Hỏi theo chuỗi dự phòng. Chạy trong thư mục project để công cụ đọc được code nếu cần.</summary>
-        public static Task<AiAnswer> AskAsync(string prompt) => AskAsync(Chain(), prompt);
+        public static Task<AiAnswer> AskAsync(string prompt, CancellationToken cancel = default) => AskAsync(Chain(), prompt, cancel);
 
-        static Task<AiAnswer> AskAsync(List<string> chain, string prompt)
+        static Task<AiAnswer> AskAsync(List<string> chain, string prompt, CancellationToken cancel = default)
         {
             // Lấy sẵn mọi thứ cần ở main thread; phần chạy lệnh đi ở thread nền.
             string projectRoot = Directory.GetParent(Application.dataPath)?.FullName;
             var jobs = chain.ToDictionary(id => id, id => (provider: Provider(id), path: StateOf(id).Path));
-            return AiRouter.AskAsync(chain, prompt, (id, text) => RunOne(jobs[id].provider, jobs[id].path, text, projectRoot));
+            return AiRouter.AskAsync(chain, prompt, (id, text) => RunOne(jobs[id].provider, jobs[id].path, text, projectRoot, cancel), cancel);
         }
 
-        static async Task<AiAttempt> RunOne(AiProvider provider, string path, string prompt, string workingDirectory)
+        static async Task<AiAttempt> RunOne(AiProvider provider, string path, string prompt, string workingDirectory, CancellationToken cancel)
         {
             if (provider == null || !provider.CanAsk || path == null)
                 return new AiAttempt { Error = "not available" };
 
+            // Câu hỏi đi qua dòng lệnh mà công cụ lại là file .cmd (cài qua npm) thì phải lọc ký tự cmd.exe hiểu thành lệnh.
+            bool viaCmd = path.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".bat", StringComparison.OrdinalIgnoreCase);
+            string argumentPrompt = viaCmd && !provider.PromptViaStdin ? CliLocator.SanitizeForCmd(prompt) : prompt;
+
             var output = new StringBuilder();
             var errors = new List<string>();
-            var (fileName, args) = ProcessRunner.Wrap(path, provider.BuildAskArguments(prompt));
+            var (fileName, args) = ProcessRunner.Wrap(path, provider.BuildAskArguments(argumentPrompt));
             var result = await ProcessRunner.RunAsync(fileName, args,
                 line => { lock (output) output.AppendLine(ProcessRunner.StripAnsi(line)); },
                 AskTimeoutMs,
                 line => { lock (errors) errors.Add(ProcessRunner.StripAnsi(line)); },
                 provider.PromptViaStdin ? prompt : null,
-                workingDirectory);
+                workingDirectory,
+                cancel);
 
             string text;
             lock (output) text = output.ToString().Trim();
             if (result.Succeeded && text.Length > 0) return new AiAttempt { Success = true, Output = text };
+            if (result.Cancelled) return new AiAttempt { Error = "cancelled" };
 
             string reason = result.Error ?? (result.TimedOut ? "timed out" : $"exit code {result.ExitCode}");
             string detail;

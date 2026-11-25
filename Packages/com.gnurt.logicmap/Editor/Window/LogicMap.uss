@@ -265,6 +265,19 @@
 .lm-link { color: var(--gn-accent-text); font-size: 12px; padding: 2px 0; margin: 0; }
 .lm-link:hover { color: var(--gn-text); }
 .lm-chat__input { min-height: 56px; margin: 10px 0 0 0; }
+
+/* Hội thoại với trợ lý AI: câu hỏi lệch phải, câu trả lời lệch trái, lỗi màu đỏ. */
+.lm-chat__log { max-height: 360px; margin-top: 8px; }
+.lm-chat__msg { margin: 0 0 6px 0; padding: 6px 9px; border-radius: 6px; background-color: var(--gn-surface); }
+.lm-chat__msg--user { margin-left: 28px; background-color: var(--gn-accent-soft); }
+.lm-chat__msg--ai { margin-right: 12px; border-width: 1px; border-color: var(--gn-border); }
+.lm-chat__msg--error { background-color: var(--gn-danger-soft); }
+.lm-chat__msg--note { background-color: var(--gn-neutral-soft); }
+.lm-chat__msg--note .lm-chat__text { color: var(--gn-text-muted); -unity-font-style: italic; }
+.lm-chat__text { padding: 0; margin: 0; font-size: 12px; white-space: normal; color: var(--gn-text); }
+.lm-chat__meta { padding: 0; margin-top: 4px; font-size: 10px; color: var(--gn-text-muted); }
+.lm-chat__busy { flex-direction: row; align-items: center; margin-top: 4px; }
+.lm-chat__busy .gnurt-button { height: 22px; margin: 0; }
 .lm-chat__input > .unity-text-field__input { white-space: normal; }
 .lm-clickable:hover { background-color: var(--gn-hover); }
 

@@ -19,6 +19,7 @@ namespace Gnurt.LogicMap
     {
         public AiAttempt Answer; // null nếu mọi công cụ đều hỏng
         public readonly List<AiAttempt> Attempts = new List<AiAttempt>();
+        public bool Cancelled;   // người dùng bấm Dừng: không thử công cụ kế tiếp nữa
         public bool Success => Answer != null;
     }
 
@@ -50,12 +51,18 @@ namespace Gnurt.LogicMap
         public static List<string> Chain(IEnumerable<string> order, ICollection<string> disabled, Func<string, bool> isReady) =>
             order.Where(id => !disabled.Contains(id) && isReady(id)).ToList();
 
-        /// <summary>Hỏi lần lượt từng công cụ trong chuỗi cho tới khi có câu trả lời.</summary>
-        public static async Task<AiAnswer> AskAsync(IEnumerable<string> chain, string prompt, Func<string, string, Task<AiAttempt>> run)
+        /// <summary>Hỏi lần lượt từng công cụ trong chuỗi cho tới khi có câu trả lời, hoặc tới khi bị huỷ.</summary>
+        public static async Task<AiAnswer> AskAsync(IEnumerable<string> chain, string prompt, Func<string, string, Task<AiAttempt>> run,
+            System.Threading.CancellationToken cancel = default)
         {
             var answer = new AiAnswer();
             foreach (string id in chain)
             {
+                if (cancel.IsCancellationRequested)
+                {
+                    answer.Cancelled = true;
+                    break;
+                }
                 AiAttempt attempt;
                 try
                 {
@@ -78,6 +85,7 @@ namespace Gnurt.LogicMap
                     break;
                 }
             }
+            if (!answer.Success && cancel.IsCancellationRequested) answer.Cancelled = true;
             return answer;
         }
     }

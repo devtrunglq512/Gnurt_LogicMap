@@ -112,7 +112,9 @@ namespace Gnurt.LogicMap
                 Name = "Gemini CLI",
                 Vendor = "Google",
                 Executables = new[] { "gemini" },
-                AskArgs = "-p {prompt}",
+                // Bản cài qua npm là file .cmd: gửi câu hỏi qua stdin (Gemini nối stdin vào sau câu -p) để không đi qua cmd.exe.
+                AskArgs = "-p \"Answer the request given on standard input.\"",
+                PromptViaStdin = true,
                 InstallWindows = "npm install -g @google/gemini-cli",
                 InstallUnix = "npm install -g @google/gemini-cli",
                 Website = "https://github.com/google-gemini/gemini-cli",
