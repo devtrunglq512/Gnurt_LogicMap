@@ -55,227 +55,138 @@ namespace Gnurt.LogicMap
     }
 
     /// <summary>
-    /// Vùng Trợ lý AI bên phải các trang: hỏi về trang đang xem (gửi kèm ngữ cảnh), xem câu trả lời và công cụ
-    /// nào đã trả lời; chưa có công cụ AI thì gợi ý cài. Hội thoại dùng chung giữa các trang (<see cref="AiChat"/>).
-    /// Ô nhập dựng một lần và giữ nguyên, để câu đang gõ không mất khi AI trả lời hay trạng thái đổi.
+    /// Thẻ "AI đọc flow" bên phải trang một scene/prefab: nút bấm để AI đọc toàn bộ luồng, tiến độ và nút Dừng,
+    /// lỗi nếu có. Chưa có công cụ AI thì nói rõ cần cài gì. Kết quả hiện ở <see cref="AiFlowResult"/> dưới chart.
     /// </summary>
-    internal sealed class AiPanel : AiView
+    internal sealed class AiFlowCard : AiView
     {
         const int SuggestedInstalls = 3;
-        const float MinLogHeight = 96f;      // khung tin nhắn không thấp hơn, kể cả khi panel chi tiết rất dài
-        const float WrappedLogHeight = 360f; // khi cột bên rơi xuống dưới chart
         readonly GnurtWindow _window;
-        readonly Func<string> _context;
-        readonly VisualElement _status = new VisualElement(); // badge, hướng dẫn, nút cài
-        readonly ScrollView _log = new ScrollView(ScrollViewMode.Vertical);
-        readonly VisualElement _busy;
-        readonly Label _busyText;
-        readonly TextField _input;
-        readonly Button _send;
-        readonly Button _clear;
+        readonly string _path;
+        readonly Action _showResult;
+        readonly VisualElement _body = new VisualElement();
+        Label _busyText;
         IVisualElementScheduledItem _timer;
-        VisualElement _intro;           // lời giới thiệu, ẩn khi đã có hội thoại
-        float _logMax = float.NaN;      // chiều cao tối đa đang đặt cho khung tin nhắn
-        bool _followEnd = true;         // đang xem tin cuối thì giữ ở cuối khi có tin mới hay khung đổi cỡ
 
-        /// <param name="context">Mô tả trang đang xem, lấy lúc bấm Gửi (để biết ô nào đang chọn).</param>
-        public AiPanel(GnurtWindow window, Func<string> context)
+        /// <param name="showResult">Cuộn tới thẻ kết quả dưới chart.</param>
+        public AiFlowCard(GnurtWindow window, string path, Action showResult)
         {
             _window = window;
-            _context = context;
+            _path = path;
+            _showResult = showResult;
 
-            var card = GnurtUI.Card(Loc.T("AI assistant", "Trợ lý AI"));
+            var card = GnurtUI.Card(Loc.T("AI reads the flow", "AI đọc flow"));
+            card.Add(_body);
             Add(card);
-            card.Add(_status);
-
-            _log.AddToClassList("lm-chat__log");
-            // Chỉ người dùng cuộn mới đổi chế độ bám cuối (ScrollView tự đặt lại thanh cuộn khi xếp lại, không tính).
-            _log.RegisterCallback<WheelEvent>(_ => _log.schedule.Execute(UpdateFollow), TrickleDown.TrickleDown);
-            _log.verticalScroller.RegisterCallback<PointerUpEvent>(_ => UpdateFollow(), TrickleDown.TrickleDown);
-            _log.contentViewport.RegisterCallback<GeometryChangedEvent>(_ => KeepAtEnd());
-            _log.contentContainer.RegisterCallback<GeometryChangedEvent>(_ => KeepAtEnd());
-            card.Add(_log);
-
-            _busyText = GnurtUI.Hint("");
-            _busy = GnurtUI.Element("lm-chat__busy", _busyText, GnurtUI.Spacer(), GnurtUI.Button(Loc.T("Stop", "Dừng"), AiChat.Stop));
-            card.Add(_busy);
-
-            _input = new TextField { multiline = true, value = AiChat.Draft };
-            _input.AddToClassList("lm-chat__input");
-            _input.RegisterValueChangedCallback(e => AiChat.Draft = e.newValue);
-            _input.RegisterCallback<KeyDownEvent>(OnInputKey, TrickleDown.TrickleDown);
-            card.Add(_input);
-
-            _send = GnurtUI.Button(Loc.T("Send", "Gửi"), Send, primary: true);
-            _send.tooltip = Loc.T("Enter to send, Shift+Enter for a new line", "Enter để gửi, Shift+Enter để xuống dòng");
-            _clear = GnurtUI.Button(Loc.T("Clear", "Xoá"), AiChat.Clear);
-            _clear.tooltip = Loc.T("Clear the conversation", "Xoá hội thoại");
-            var settings = GnurtUI.Button(Loc.T("AI settings", "Cài đặt AI"), () => _window.SelectPage(SettingsPage.PageId));
-            card.Add(GnurtUI.Row(_send, _clear, settings));
 
             RegisterCallback<AttachToPanelEvent>(_ =>
             {
-                AiChat.Changed += RebuildChat;
-                _window?.rootVisualElement.RegisterCallback<GeometryChangedEvent>(FitLog);
-                RebuildChat();
+                AiFlowReader.Changed += Rebuild;
                 _timer = schedule.Execute(UpdateBusy).Every(500);
             });
             RegisterCallback<DetachFromPanelEvent>(_ =>
             {
-                AiChat.Changed -= RebuildChat;
-                _window?.rootVisualElement.UnregisterCallback<GeometryChangedEvent>(FitLog);
+                AiFlowReader.Changed -= Rebuild;
                 _timer?.Pause();
             });
-            RegisterCallback<GeometryChangedEvent>(FitLog);
         }
 
-        /// <summary>
-        /// Cột bên phải nằm cạnh chart thì khung tin nhắn co lại để cả cột (chi tiết, tin nhắn, ô nhập) không cao hơn
-        /// vùng nhìn thấy: nhiều tin vẫn thấy ô nhập mà không phải cuộn cả trang. Cột rơi xuống dưới (cửa sổ hẹp) thì giữ cỡ cố định.
-        /// </summary>
-        void FitLog(GeometryChangedEvent _)
-        {
-            float max = WrappedLogHeight;
-            var side = parent;
-            while (side != null && !side.ClassListContains("lm-side")) side = side.parent;
-            var main = side?.parent?.Q(className: "lm-split__main");
-            if (side != null && (main == null || Mathf.Abs(side.layout.y - main.layout.y) < 1f))
-            {
-                float others = side.layout.height - _log.layout.height; // chi tiết, tiêu đề, ô nhập, nút
-                max = Mathf.Max(MinLogHeight, LogicMapPage.ContentHeight(_window) - others);
-            }
-            if (float.IsNaN(max) || Mathf.Abs(max - _logMax) < 1f) return;
-            _logMax = max;
-            _log.style.maxHeight = max;
-        }
-
-        void UpdateFollow() => _followEnd = _log.verticalScroller.value >= _log.verticalScroller.highValue - 4f;
-
-        // Gọi trong GeometryChangedEvent của vùng nhìn/nội dung: ScrollView đăng ký trước nên đã tính lại vùng cuộn,
-        // và cuộn ngay trong lượt xếp này thì khung vẽ ra đã ở cuối.
-        void KeepAtEnd()
-        {
-            if (_followEnd) _log.verticalScroller.value = _log.verticalScroller.highValue;
-        }
-
-        // Trạng thái công cụ AI hoặc trình cài đổi: chỉ vẽ lại phần trên cùng.
         protected override void Rebuild()
         {
-            _status.Clear();
-            _intro = null;
-            _status.Add(GnurtUI.Inline(StatusBadge()));
+            _body.Clear();
+            _busyText = null;
+            _body.Add(GnurtUI.Inline(StatusBadge()));
 
             var chain = AiTools.Chain();
             if (AiInstaller.IsRunning)
             {
-                _status.Add(GnurtUI.Hint(Loc.T("Installing with the vendor's official installer. This can take a few minutes…",
+                _body.Add(GnurtUI.Hint(Loc.T("Installing with the vendor's official installer. This can take a few minutes…",
                     "Đang cài bằng lệnh cài chính thức của nhà cung cấp, có thể mất vài phút…")));
+                AddInstallerLog(_body, 6);
+                return;
             }
-            else if (chain.Count > 0)
+            if (chain.Count == 0)
             {
-                // Lời giới thiệu chỉ hiện khi chưa có hội thoại, để dành chỗ cho tin nhắn.
-                _intro = new VisualElement();
-                _intro.Add(GnurtUI.Hint(Loc.T(
-                    "Ask about the page you are looking at. The AI may read the project's code but never changes it.",
-                    "Hỏi về trang đang xem. AI được đọc code của project nhưng không sửa gì.")));
-                if (chain.Count > 1)
-                    _intro.Add(GnurtUI.Hint(Loc.T("Fallback: ", "Dự phòng: ") + string.Join(" → ", chain.Skip(1).Select(id => AiTools.Provider(id).Name))));
-                _status.Add(_intro);
+                AddNoTool();
+                return;
             }
-            else if (AiTools.IsChecking)
+
+            _body.Add(GnurtUI.Hint(Loc.T(
+                "The AI reads the scripts and the scene/prefab file, then explains the whole flow: where it starts, the main steps, branches and scene changes. It only reads, never changes the project.",
+                "AI đọc script và file scene/prefab rồi giải thích toàn bộ luồng: vào từ đâu, các bước chính, rẽ nhánh, chuyển scene. Chỉ đọc, không sửa project.")));
+            if (chain.Count > 1)
+                _body.Add(GnurtUI.Hint(Loc.T("Fallback: ", "Dự phòng: ") + string.Join(" → ", chain.Skip(1).Select(id => AiTools.Provider(id).Name))));
+
+            var reading = AiFlowReader.Get(_path);
+            if (AiFlowReader.BusyPath == _path)
             {
-                _status.Add(GnurtUI.Hint(Loc.T("Looking for AI tools on this machine…", "Đang tìm công cụ AI trên máy…")));
+                _busyText = GnurtUI.Hint("");
+                _body.Add(GnurtUI.Element("lm-ai-busy", _busyText, GnurtUI.Spacer(), GnurtUI.Button(Loc.T("Stop", "Dừng"), AiFlowReader.Stop)));
+                UpdateBusy();
             }
             else
             {
-                _status.Add(GnurtUI.Hint(Loc.T(
-                    "No AI tool is ready, so chat is off. Install one (several are better: they back each other up), sign in once, then press Check again.",
-                    "Chưa có công cụ AI nào dùng được nên vùng chat đang tắt. Cài một công cụ (cài vài cái càng tốt, chúng dự phòng cho nhau), đăng nhập một lần, rồi bấm Kiểm tra lại.")));
-                var installs = GnurtUI.Row();
-                foreach (string id in AiTools.Order.Where(AiTools.IsEnabled)
-                             .Where(id => AiInstaller.CommandFor(AiTools.Provider(id)) != null && AiTools.StateOf(id).Status == AiTools.Status.Missing)
-                             .Take(SuggestedInstalls))
-                {
-                    string target = id;
-                    installs.Add(GnurtUI.Button(Loc.T("Install ", "Cài ") + AiTools.Provider(id).Name, () => AiInstaller.Install(target)));
-                }
-                var check = GnurtUI.Button(Loc.T("Check again", "Kiểm tra lại"), AiTools.CheckAll);
-                check.SetEnabled(!AiTools.IsChecking && !AiInstaller.IsRunning);
-                installs.Add(check);
-                _status.Add(installs);
+                var read = GnurtUI.Button(reading == null ? Loc.T("AI read flow", "AI đọc flow") : Loc.T("Read again", "Đọc lại"), Read, primary: reading == null);
+                read.SetEnabled(!AiFlowReader.Busy && ProjectScanner.Analysis?.Find(_path) != null);
+                var row = GnurtUI.Row(read);
+                if (reading != null) row.Add(GnurtUI.Button(Loc.T("See result", "Xem kết quả"), _showResult, primary: true));
+                _body.Add(row);
+                if (AiFlowReader.Busy)
+                    _body.Add(GnurtUI.Hint(Loc.T($"Reading {AiFlowReader.BusyName} now. One at a time: wait until it finishes.",
+                        $"Đang đọc {AiFlowReader.BusyName}. Mỗi lần đọc một mục, đợi xong rồi bấm.")));
             }
-            AddInstallerLog(_status, 6);
-            UpdateEnabled();
+
+            if (reading != null) _body.Add(GnurtUI.Hint(AiFlowResult.Meta(reading)));
+            if (AiFlowReader.TryGetProblem(_path, out var problem))
+                _body.Add(GnurtUI.Note(problem.Text, problem.IsError ? BadgeKind.Danger : BadgeKind.Neutral));
         }
 
-        void RebuildChat()
+        // Chưa có công cụ AI: nói rõ cần cài gì, kèm nút cài các công cụ đứng đầu danh sách.
+        void AddNoTool()
         {
-            _log.Clear();
-            var messages = AiChat.Messages;
-            if (messages.Count == 0)
-                _log.Add(GnurtUI.Hint(Loc.T("For example: \"Where does the player go after winning this map?\"",
-                    "Ví dụ: \"Thắng map này thì người chơi đi đâu?\"")));
-            foreach (var message in messages) _log.Add(Bubble(message));
-            _followEnd = true; // có tin mới thì luôn cuộn xuống tin cuối
-            KeepAtEnd();
-            UpdateBusy();
-            UpdateEnabled();
-        }
-
-        static VisualElement Bubble(AiChat.Message message)
-        {
-            var bubble = GnurtUI.Element("lm-chat__msg");
-            bubble.AddToClassList("lm-chat__msg--" + message.role);
-            var text = GnurtUI.Text(message.text, "lm-chat__text");
-            text.selection.isSelectable = true; // bôi đen để copy
-            bubble.Add(text);
-            if (message.role == AiChat.Assistant)
+            if (AiTools.IsChecking)
             {
-                string meta = $"{message.provider} · {Mathf.RoundToInt(message.seconds)}s";
-                if (!string.IsNullOrEmpty(message.fallback))
-                    meta += Loc.T($" · {message.fallback} failed first", $" · {message.fallback} lỗi nên chuyển");
-                bubble.Add(GnurtUI.Text(meta, "lm-chat__meta"));
+                _body.Add(GnurtUI.Hint(Loc.T("Looking for AI tools on this machine…", "Đang tìm công cụ AI trên máy…")));
+                return;
             }
-            return bubble;
+            var names = AiTools.Order.Where(AiTools.IsEnabled).Select(id => AiTools.Provider(id).Name).Take(SuggestedInstalls).ToList();
+            if (names.Count == 0)
+            {
+                _body.Add(GnurtUI.Hint(Loc.T("Every AI tool is turned off. Turn one on in AI settings.", "Mọi công cụ AI đang tắt. Bật một công cụ ở Cài đặt AI.")));
+                _body.Add(GnurtUI.Row(GnurtUI.Button(Loc.T("AI settings", "Cài đặt AI"), () => _window.SelectPage(SettingsPage.PageId))));
+                return;
+            }
+            _body.Add(GnurtUI.Hint(Loc.T(
+                $"Reading the flow needs an AI tool on this machine, for example {string.Join(", ", names)}. Install one (several are better: they back each other up), sign in once, then press Check again.",
+                $"Cần một công cụ AI trên máy để đọc flow, ví dụ {string.Join(", ", names)}. Cài một công cụ (cài vài cái càng tốt, chúng dự phòng cho nhau), đăng nhập một lần, rồi bấm Kiểm tra lại.")));
+
+            var buttons = GnurtUI.Row();
+            foreach (string id in AiTools.Order.Where(AiTools.IsEnabled)
+                         .Where(id => AiInstaller.CommandFor(AiTools.Provider(id)) != null && AiTools.StateOf(id).Status == AiTools.Status.Missing)
+                         .Take(SuggestedInstalls))
+            {
+                string target = id;
+                buttons.Add(GnurtUI.Button(Loc.T("Install ", "Cài ") + AiTools.Provider(id).Name, () => AiInstaller.Install(target)));
+            }
+            var check = GnurtUI.Button(Loc.T("Check again", "Kiểm tra lại"), AiTools.CheckAll);
+            check.SetEnabled(!AiTools.IsChecking && !AiInstaller.IsRunning);
+            buttons.Add(check);
+            buttons.Add(GnurtUI.Button(Loc.T("AI settings", "Cài đặt AI"), () => _window.SelectPage(SettingsPage.PageId)));
+            _body.Add(buttons);
+            AddInstallerLog(_body, 6);
+        }
+
+        void Read()
+        {
+            var analysis = ProjectScanner.Analysis;
+            AiFlowReader.Read(analysis?.Find(_path), analysis);
         }
 
         void UpdateBusy()
         {
-            bool busy = AiChat.Busy;
-            _busy.style.display = busy ? DisplayStyle.Flex : DisplayStyle.None;
-            if (busy)
-                _busyText.text = Loc.T($"Asking {AiChat.AskingProvider}… {(int)AiChat.Elapsed}s", $"Đang hỏi {AiChat.AskingProvider}… {(int)AiChat.Elapsed}s");
-        }
-
-        void UpdateEnabled()
-        {
-            bool ready = AiTools.Chain().Count > 0;
-            _input.SetEnabled(ready);
-            _send.SetEnabled(ready && !AiChat.Busy);
-            _clear.SetEnabled(AiChat.Messages.Count > 0);
-            if (_intro != null) _intro.style.display = AiChat.Messages.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
-        }
-
-        void Send()
-        {
-            if (AiChat.Busy || AiTools.Chain().Count == 0 || string.IsNullOrWhiteSpace(_input.value)) return;
-            string question = _input.value;
-            _input.value = "";
-            AiChat.Send(question, _context?.Invoke());
-        }
-
-        // Enter để gửi, Shift+Enter để xuống dòng.
-        void OnInputKey(KeyDownEvent e)
-        {
-            bool enter = e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter || e.character == '\n' || e.character == '\r';
-            if (!enter || e.shiftKey) return;
-            if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) Send();
-            e.StopImmediatePropagation();
-#if UNITY_2023_2_OR_NEWER
-            _input.focusController?.IgnoreEvent(e);
-#else
-            e.PreventDefault();
-#endif
+            if (_busyText == null || AiFlowReader.BusyPath != _path) return;
+            _busyText.text = Loc.T($"Reading with {AiFlowReader.AskingProvider}… {(int)AiFlowReader.Elapsed}s (can take a few minutes)",
+                $"Đang đọc bằng {AiFlowReader.AskingProvider}… {(int)AiFlowReader.Elapsed}s (có thể mất vài phút)");
         }
     }
 

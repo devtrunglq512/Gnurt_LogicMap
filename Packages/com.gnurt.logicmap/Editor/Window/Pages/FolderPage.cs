@@ -23,7 +23,6 @@ namespace Gnurt.LogicMap
         readonly FolderNode _node;
         AssetPanel _details;
         VisualElement _selectedTile;
-        string _selectedPath; // file đang chọn, gửi kèm câu hỏi cho trợ lý AI
         readonly Dictionary<string, VisualElement> _tiles = new Dictionary<string, VisualElement>();
 
         public FolderPage(SectionKind kind, FolderNode node)
@@ -67,7 +66,6 @@ namespace Gnurt.LogicMap
 
             _tiles.Clear();
             _selectedTile = null;
-            _selectedPath = null;
             _details = new AssetPanel(Window);
             var body = GnurtUI.Element("lm-folder-body");
             var search = new TextField(Loc.T("Find", "Tìm"));
@@ -75,8 +73,7 @@ namespace Gnurt.LogicMap
             search.RegisterValueChangedCallback(e => Fill(body, analysis, e.newValue));
 
             var main = GnurtUI.Element("lm-split__main", search, body);
-            var chat = new AiPanel(Window, () => AiContext.ForFolder(analysis, _node.Path, _node.Total, _selectedPath));
-            root.Add(GnurtUI.Element("lm-split", main, GnurtUI.Element("lm-side", _details, chat)));
+            root.Add(GnurtUI.Element("lm-split", main, GnurtUI.Element("lm-side", _details)));
             _expandFor = PendingSelection;
             Fill(body, analysis, "");
 
@@ -184,7 +181,6 @@ namespace Gnurt.LogicMap
             _selectedTile?.RemoveFromClassList("lm-asset-tile--selected");
             _tiles.TryGetValue(path, out _selectedTile);
             _selectedTile?.AddToClassList("lm-asset-tile--selected");
-            _selectedPath = path;
             _details.Show(path);
         }
     }

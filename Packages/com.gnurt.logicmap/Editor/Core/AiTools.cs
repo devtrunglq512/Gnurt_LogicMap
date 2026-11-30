@@ -220,17 +220,19 @@ namespace Gnurt.LogicMap
         // ---------- Hỏi ----------
 
         /// <summary>Hỏi theo chuỗi dự phòng. Chạy trong thư mục project để công cụ đọc được code nếu cần.</summary>
-        public static Task<AiAnswer> AskAsync(string prompt, CancellationToken cancel = default) => AskAsync(Chain(), prompt, cancel);
+        /// <param name="timeoutMs">Mỗi công cụ được chờ tối đa chừng này rồi chuyển sang công cụ kế.</param>
+        public static Task<AiAnswer> AskAsync(string prompt, CancellationToken cancel = default, int timeoutMs = AskTimeoutMs) =>
+            AskAsync(Chain(), prompt, cancel, timeoutMs);
 
-        static Task<AiAnswer> AskAsync(List<string> chain, string prompt, CancellationToken cancel = default)
+        static Task<AiAnswer> AskAsync(List<string> chain, string prompt, CancellationToken cancel = default, int timeoutMs = AskTimeoutMs)
         {
             // Lấy sẵn mọi thứ cần ở main thread; phần chạy lệnh đi ở thread nền.
             string projectRoot = Directory.GetParent(Application.dataPath)?.FullName;
             var jobs = chain.ToDictionary(id => id, id => (provider: Provider(id), path: StateOf(id).Path));
-            return AiRouter.AskAsync(chain, prompt, (id, text) => RunOne(jobs[id].provider, jobs[id].path, text, projectRoot, cancel), cancel);
+            return AiRouter.AskAsync(chain, prompt, (id, text) => RunOne(jobs[id].provider, jobs[id].path, text, projectRoot, timeoutMs, cancel), cancel);
         }
 
-        static async Task<AiAttempt> RunOne(AiProvider provider, string path, string prompt, string workingDirectory, CancellationToken cancel)
+        static async Task<AiAttempt> RunOne(AiProvider provider, string path, string prompt, string workingDirectory, int timeoutMs, CancellationToken cancel)
         {
             if (provider == null || !provider.CanAsk || path == null)
                 return new AiAttempt { Error = "not available" };
@@ -244,7 +246,7 @@ namespace Gnurt.LogicMap
             var (fileName, args) = ProcessRunner.Wrap(path, provider.BuildAskArguments(argumentPrompt));
             var result = await ProcessRunner.RunAsync(fileName, args,
                 line => { lock (output) output.AppendLine(ProcessRunner.StripAnsi(line)); },
-                AskTimeoutMs,
+                timeoutMs,
                 line => { lock (errors) errors.Add(ProcessRunner.StripAnsi(line)); },
                 provider.PromptViaStdin ? prompt : null,
                 workingDirectory,

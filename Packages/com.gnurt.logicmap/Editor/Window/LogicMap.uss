@@ -264,21 +264,33 @@
 
 .lm-link { color: var(--gn-accent-text); font-size: 12px; padding: 2px 0; margin: 0; }
 .lm-link:hover { color: var(--gn-text); }
-.lm-chat__input { min-height: 56px; margin: 10px 0 0 0; }
 
-/* Hội thoại với trợ lý AI: câu hỏi lệch phải, câu trả lời lệch trái, lỗi màu đỏ. */
-.lm-chat__log { max-height: 360px; margin-top: 8px; }
-.lm-chat__msg { margin: 0 0 6px 0; padding: 6px 9px; border-radius: 6px; background-color: var(--gn-surface); }
-.lm-chat__msg--user { margin-left: 28px; background-color: var(--gn-accent-soft); }
-.lm-chat__msg--ai { margin-right: 12px; border-width: 1px; border-color: var(--gn-border); }
-.lm-chat__msg--error { background-color: var(--gn-danger-soft); }
-.lm-chat__msg--note { background-color: var(--gn-neutral-soft); }
-.lm-chat__msg--note .lm-chat__text { color: var(--gn-text-muted); -unity-font-style: italic; }
-.lm-chat__text { padding: 0; margin: 0; font-size: 12px; white-space: normal; color: var(--gn-text); }
-.lm-chat__meta { padding: 0; margin-top: 4px; font-size: 10px; color: var(--gn-text-muted); }
-.lm-chat__busy { flex-direction: row; align-items: center; margin-top: 4px; }
-.lm-chat__busy .gnurt-button { height: 22px; margin: 0; }
-.lm-chat__input > .unity-text-field__input { white-space: normal; }
+/* AI đọc flow: dòng tiến độ có nút Dừng ở thẻ bên phải. */
+.lm-ai-busy { flex-direction: row; align-items: center; margin-top: 6px; }
+.lm-ai-busy .gnurt-hint { flex-shrink: 1; white-space: normal; }
+.lm-ai-busy .gnurt-button { height: 22px; margin: 0 0 0 6px; }
+
+/* Kết quả AI đọc flow, dưới chart: tiêu đề từng phần, bước đánh số, gạch đầu dòng. Giới hạn bề ngang cho dễ đọc. */
+.lm-ai-read { margin-bottom: 12px; }
+.lm-ai-read__body { max-width: 880px; }
+.lm-ai-read__h { padding: 0; margin: 12px 0 4px 0; font-size: 13px; -unity-font-style: bold; color: var(--gn-text); white-space: normal; }
+.lm-ai-read__p { padding: 0; margin: 2px 0; font-size: 12px; color: var(--gn-text); white-space: normal; }
+.lm-ai-read__item { flex-direction: row; align-items: flex-start; margin: 3px 0; }
+.lm-ai-read__item > .lm-ai-read__p { flex-grow: 1; flex-shrink: 1; margin: 2px 0 0 0; }
+.lm-ai-read__dot { width: 16px; padding: 0; margin: 2px 0 0 4px; font-size: 12px; color: var(--gn-text-muted); }
+.lm-ai-read__num {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    padding: 0;
+    margin: 0 8px 0 0;
+    border-radius: 10px;
+    font-size: 10px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    color: var(--gn-accent-text);
+    background-color: var(--gn-accent-soft);
+}
 .lm-clickable:hover { background-color: var(--gn-hover); }
 
 /* Danh sách công cụ AI ở trang Cài đặt. */

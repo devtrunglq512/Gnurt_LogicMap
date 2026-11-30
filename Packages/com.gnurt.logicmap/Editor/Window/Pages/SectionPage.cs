@@ -30,13 +30,6 @@ namespace Gnurt.LogicMap
         public override string Group => _role == SectionRole.Core ? "Core" : "Gameplay";
         public override GnurtIconKind Icon => GnurtIconKind.Dot;
 
-        protected override string ChatContext(LogicNode selected)
-        {
-            var analysis = ProjectScanner.Analysis;
-            var section = analysis?.Find(_path);
-            return section == null ? null : AiContext.ForSection(analysis, section, selected);
-        }
-
         public override void Build(VisualElement root)
         {
             var analysis = ProjectScanner.Analysis;
@@ -53,7 +46,10 @@ namespace Gnurt.LogicMap
                     "This scene is not in Build Settings, so the game cannot load it by name or number.",
                     "Scene này chưa có trong Build Settings nên game không nạp được bằng tên hay số thứ tự."), BadgeKind.Warning));
 
-            AddChart(root, FlowGraphs.Section(analysis, section, Loc.T), "");
+            // Nút AI đọc flow ở cột bên cạnh chart; kết quả rộng hết trang ngay dưới chart.
+            var result = new AiFlowResult(Window, section.path, section.name);
+            AddChart(root, FlowGraphs.Section(analysis, section, Loc.T), "", new AiFlowCard(Window, section.path, result.Reveal));
+            root.Add(result);
             root.Add(ScriptsCard(section, analysis));
         }
 

@@ -9,10 +9,8 @@ namespace Gnurt.LogicMap
     {
         FlowChartView _chart;
 
-        /// <summary>Mô tả trang và ô đang chọn, gửi kèm câu hỏi cho trợ lý AI.</summary>
-        protected abstract string ChatContext(LogicNode selected);
-
-        protected void AddChart(VisualElement root, LogicGraph graph, string emptyText)
+        /// <param name="side">Thêm vào cột bên phải, dưới panel chi tiết (vd thẻ AI đọc flow).</param>
+        protected void AddChart(VisualElement root, LogicGraph graph, string emptyText, VisualElement side = null)
         {
             var details = new DetailsPanel(pageId => Window.SelectPage(pageId));
             _chart = new FlowChartView(graph, emptyText);
@@ -24,8 +22,7 @@ namespace Gnurt.LogicMap
             UpdateHeight();
 
             var main = GnurtUI.Element("lm-split__main", _chart);
-            var side = GnurtUI.Element("lm-side", details, new AiPanel(Window, () => ChatContext(_chart?.Selected)));
-            root.Add(GnurtUI.Element("lm-split", main, side));
+            root.Add(GnurtUI.Element("lm-split", main, GnurtUI.Element("lm-side", details, side)));
         }
 
         public override void OnShow()
