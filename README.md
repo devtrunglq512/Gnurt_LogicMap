@@ -10,7 +10,7 @@ Cài qua **Gnurt > Hub** (Hub cài kèm `com.gnurt.core`). Cài tay thì thêm c
 
 ```json
 "com.gnurt.core": "https://github.com/devtrunglq512/Gnurt_Hub.git?path=/Packages/com.gnurt.core#dev/0.1.0",
-"com.gnurt.logicmap": "https://github.com/devtrunglq512/Gnurt_LogicMap.git?path=/Packages/com.gnurt.logicmap#dev/0.1.0"
+"com.gnurt.logicmap": "https://github.com/devtrunglq512/Gnurt_LogicMap.git?path=/Packages/com.gnurt.logicmap#v0.1.0"
 ```
 
 ## Repo này

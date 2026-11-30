@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-11-30
 
 Bản đầu tiên: quét project và vẽ cấu trúc game thành flow chart, chỉ để xem (không sửa được logic game).
 
